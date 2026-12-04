@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🌿 Smart Greenhouse — لوحة التحكم</title>
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <!-- =========================================================
+       ملف الواجهة (UI Layer Only)
+       يمكنك تعديل التصميم (CSS) والعناصر (HTML) بحرية تامة
+       دون المساس بكود الاتصال الموجود في ملف mqtt.js
+       ========================================================= -->
+  <style>
+    /* ── CSS Reset & Variables ────────────────────────── */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #0f1923;
+      --surface: #1a2733;
+      --card: #1e2f3d;
+      --border: #2a4050;
+      --text: #e0e8ef;
+      --text-dim: #8899aa;
+      --accent: #22c55e;
+      --accent2: #3b82f6;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --magenta: #e040a0;
+      --radius: 12px;
+    }
+
+    body {
+      font-family: 'Cairo', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 0;
+    }
+
+    /* ── Header ──────────────────────────────────────── */
+    header {
+      background: linear-gradient(135deg, #0d3320 0%, #0f1923 100%);
+      padding: 20px 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    header h1 span {
+      color: var(--text);
+      font-weight: 400;
+      font-size: 1rem;
+    }
+
+    .conn-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .conn-badge.online {
+      background: #16a34a22;
+      color: #22c55e;
+      border: 1px solid #22c55e55;
+    }
+
+    .conn-badge.offline {
+      background: #ef444422;
+      color: #ef4444;
+      border: 1px solid #ef444455;
+    }
+
+    .conn-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .conn-badge.online .conn-dot {
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e88;
+    }
+
+    .conn-badge.offline .conn-dot {
+      background: #ef4444;
+    }
+
+    /* ── Main Grid ───────────────────────────────────── */
+    main {
+      max-width: 1280px;
+      margin: 24px auto;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    /* ── Sensor Cards ────────────────────────────────── */
+    .sensor-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.3s;
+    }
+
+    .sensor-card:hover {
+      border-color: var(--accent);
+    }
+
+    .sensor-card .label {
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sensor-card .value {
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .sensor-card .unit {
+      font-size: 0.9rem;
+      color: var(--text-dim);
+      font-weight: 400;
+    }
+
+    .sensor-card .bar-wrap {
+      height: 6px;
+      background: #ffffff10;
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .sensor-card .bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.6s ease;
+    }
+
+    /* ── Control Section ─────────────────────────────── */
+    .section-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--accent);
+      padding-bottom: 4px;
+      border-bottom: 2px solid var(--accent);
+      display: inline-block;
+      margin-bottom: 12px;
+    }
+
+    .ctrl-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .ctrl-card .info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .ctrl-card .name {
+      font-weight: 600;
+      font-size: 1rem;
+    }
+
+    .ctrl-card .state {
+      font-size: 0.82rem;
+      color: var(--text-dim);
+    }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      width: 52px;
+      height: 28px;
+      cursor: pointer;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .switch .slider {
+      position: absolute;
+      inset: 0;
+      background: #334455;
+      border-radius: 14px;
+      transition: 0.3s;
+    }
+
+    .switch .slider::before {
+      content: '';
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      left: 3px;
+      bottom: 3px;
+      background: #ccc;
+      border-radius: 50%;
+      transition: 0.3s;
+    }
+
+    .switch input:checked+.slider {
+      background: var(--accent);
+    }
+
+    .switch input:checked+.slider::before {
+      transform: translateX(24px);
+      background: #fff;
+    }
+
+    .switch input:disabled+.slider {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Slider */
+    .vent-slider {
+      width: 100%;
+      margin-top: 8px;
+      accent-color: var(--accent2);
+    }
+
+    /* Mode Toggle */
+    .mode-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .mode-btn {
+      padding: 10px 28px;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    .mode-btn.active {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #000;
+    }
+
+    .mode-btn:hover:not(.active) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* ── Log Console ─────────────────────────────────── */
+    .log-box {
+      background: #0a0e14;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      max-height: 200px;
+      overflow-y: auto;
+      font-family: 'Courier New', monospace;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      direction: ltr;
+      text-align: left;
+    }
+
+    .log-box .ts {
+      color: #555;
+    }
+
+    .log-box .mqtt {
+      color: var(--accent);
+    }
+
+    .log-box .err {
+      color: var(--danger);
+    }
+
+    /* ── Footer ──────────────────────────────────────── */
+    footer {
+      text-align: center;
+      padding: 20px;
+      color: var(--text-dim);
+      font-size: 0.8rem;
+      border-top: 1px solid var(--border);
+      margin-top: 20px;
+    }
+
+    /* ── Responsive ──────────────────────────────────── */
+    @media (max-width: 600px) {
+      header h1 {
+        font-size: 1.15rem;
+      }
+
+      .sensor-card .value {
+        font-size: 1.5rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ═══════════════ HEADER ═══════════════ -->
+  <header>
+    <h1>🌿 البيت البلاستيكي الذكي <span>— Smart Greenhouse IoT</span></h1>
+    <div id="connBadge" class="conn-badge offline">
+      <div class="conn-dot"></div>
+      <span id="connText">غير متصل</span>
+    </div>
+  </header>
+
+  <!-- ═══════════════ MAIN ═══════════════ -->
+  <main>
+
+    <!-- ── Sensor Cards ── -->
+    <div class="grid-4">
+      <!-- Temperature -->
+      <div class="sensor-card" id="cardTemp">
+        <div class="label">🌡️ درجة الحرارة</div>
+        <div class="value"><span id="valTemp">--</span><span class="unit"> °C</span></div>
+        <div class="bar-wrap">
+          <div class="bar-fill" id="barTemp" style="width:0%; background: var(--danger);"></div>
+        </div>
+      </div>
+      <!-- Humidity -->
+      <div class="sensor-card" id="cardHum">
+        <div class="label">💧 رطوبة الهواء</div>
+        <div class="value"><span id="valHum">--</span><span class="unit"> %</span></div>
+        <div class="bar-wrap">
+          <div class="bar-fill" id="barHum" style="width:0%; background: var(--accent2);"></div>
+        </div>
+      </div>
+      <!-- Soil Moisture -->
+      <div class="sensor-card" id="cardSoil">
+        <div class="label">🌱 رطوبة التربة</div>
+        <div class="value"><span id="valSoil">--</span><span class="unit"> %</span></div>
+        <div class="bar-wrap">
+          <div class="bar-fill" id="barSoil" style="width:0%; background: #8b5e3c;"></div>
+        </div>
+      </div>
+      <!-- Light Level -->
+      <div class="sensor-card" id="cardLight">
+        <div class="label">☀️ مستوى الإضاءة</div>
+        <div class="value"><span id="valLight">--</span><span class="unit"> %</span></div>
+        <div class="bar-wrap">
+          <div class="bar-fill" id="barLight" style="width:0%; background: var(--warning);"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Mode Selection ── -->
+    <div style="text-align:center;">
+      <div class="section-title">⚙️ وضع التشغيل</div>
+      <div class="mode-bar">
+        <button class="mode-btn active" id="btnAuto" onclick="onModeSelected('auto')">🤖 تلقائي (Auto)</button>
+        <button class="mode-btn" id="btnManual" onclick="onModeSelected('manual')">🎛️ يدوي (Manual)</button>
+      </div>
+    </div>
+
+    <!-- ── Actuator Controls ── -->
+    <div>
+      <div class="section-title">🎮 التحكم بالمشغلات</div>
+      <div class="grid-4">
+        <!-- Fan -->
+        <div class="ctrl-card">
+          <div class="info">
+            <div class="name">🌀 المروحة</div>
+            <div class="state" id="stateFan">إيقاف</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="swFan" onchange="onActuatorToggle('fan', this)" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <!-- Pump -->
+        <div class="ctrl-card">
+          <div class="info">
+            <div class="name">🚿 المضخة</div>
+            <div class="state" id="statePump">إيقاف</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="swPump" onchange="onActuatorToggle('pump', this)" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <!-- Grow Light -->
+        <div class="ctrl-card">
+          <div class="info">
+            <div class="name">💡 ضوء النمو</div>
+            <div class="state" id="stateGrow">إيقاف</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="swGrow" onchange="onActuatorToggle('grow', this)" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <!-- Vent -->
+        <div class="ctrl-card" style="flex-direction:column; align-items:stretch;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div class="name">🪟 نافذة السقف</div>
+            <div class="state" id="stateVent">0°</div>
+          </div>
+          <input type="range" class="vent-slider" id="sliderVent" min="0" max="180" value="0"
+            oninput="setText('stateVent', this.value + '°')"
+            onchange="onVentChanged(parseInt(this.value, 10))" />
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Live Log ── -->
+    <div>
+      <div class="section-title">📡 سجل البيانات المباشر</div>
+      <div class="log-box" id="logBox"></div>
+    </div>
+
+  </main>
+
+  <footer>
+    Smart Greenhouse IoT Dashboard &mdash; MQTT over WebSocket &mdash; HiveMQ Public Broker
+  </footer>
+
+  <!-- Paho MQTT Library + Isolated Connection Module -->
+  <script src="https://unpkg.com/paho-mqtt@1.1.0/paho-mqtt.js"></script>
+  <script src="mqtt.js"></script>
+
+  <!-- ── UI Controller (DOM updates & user events only) ── -->
+  <script>
+    let currentMode = 'auto';
+
+    // ── Render Incoming Telemetry ──
+    function renderTelemetry(d) {
+      setText('valTemp', d.temp ?? '--');
+      setText('valHum', d.hum ?? '--');
+      setText('valSoil', d.soil ?? '--');
+      setText('valLight', d.light ?? '--');
+
+      setBar('barTemp', clamp(d.temp, 0, 50) * 2); // 50°C = 100%
+      setBar('barHum', clamp(d.hum, 0, 100));
+      setBar('barSoil', clamp(d.soil, 0, 100));
+      setBar('barLight', clamp(d.light, 0, 100));
+
+      setToggle('swFan', d.fan);
+      setToggle('swPump', d.pump);
+      setToggle('swGrow', d.grow);
+
+      setText('stateFan', d.fan ? '🟢 تشغيل' : '⚪ إيقاف');
+      setText('statePump', d.pump ? '🟢 تشغيل' : '⚪ إيقاف');
+      setText('stateGrow', d.grow ? '🟢 تشغيل' : '⚪ إيقاف');
+
+      document.getElementById('sliderVent').value = d.vent ?? 0;
+      setText('stateVent', (d.vent ?? 0) + '°');
+
+      if (d.mode) {
+        currentMode = d.mode;
+        updateModeUI();
+      }
+    }
+
+    // ── User Interaction Handlers ──
+    function onModeSelected(mode) {
+      const prevMode = currentMode;
+      currentMode = mode;
+      updateModeUI();
+
+      if (!GreenhouseMQTT.sendCommand({ mode })) {
+        currentMode = prevMode;
+        updateModeUI();
+      }
+    }
+
+    function onActuatorToggle(key, inputEl) {
+      if (currentMode === 'auto') {
+        inputEl.checked = !inputEl.checked;
+        addLog('⚠ في الوضع التلقائي — تبديل إلى اليدوي أولاً', 'err');
+        return;
+      }
+
+      if (!GreenhouseMQTT.sendCommand({ [key]: inputEl.checked })) {
+        inputEl.checked = !inputEl.checked;
+      }
+    }
+
+    function onVentChanged(angle) {
+      if (currentMode === 'auto') {
+        addLog('⚠ في الوضع التلقائي — تبديل إلى اليدوي أولاً', 'err');
+        return;
+      }
+      GreenhouseMQTT.sendCommand({ vent: angle });
+    }
+
+    // ── UI Helpers ──
+    function updateModeUI() {
+      const isAuto = currentMode === 'auto';
+      document.getElementById('btnAuto').classList.toggle('active', isAuto);
+      document.getElementById('btnManual').classList.toggle('active', !isAuto);
+
+      ['swFan', 'swPump', 'swGrow'].forEach((id) => {
+        document.getElementById(id).disabled = isAuto;
+      });
+      document.getElementById('sliderVent').disabled = isAuto;
+    }
+
+    function setConnUI(online) {
+      const badge = document.getElementById('connBadge');
+      const text = document.getElementById('connText');
+      badge.className = 'conn-badge ' + (online ? 'online' : 'offline');
+      text.textContent = online ? 'متصل — MQTT' : 'غير متصل';
+    }
+
+    function setText(id, value) {
+      document.getElementById(id).textContent = value;
+    }
+
+    function setBar(id, pct) {
+      document.getElementById(id).style.width = clamp(pct, 0, 100) + '%';
+    }
+
+    function setToggle(id, checked) {
+      document.getElementById(id).checked = !!checked;
+    }
+
+    function clamp(v, lo, hi) {
+      return Math.min(hi, Math.max(lo, v ?? 0));
+    }
+
+    function addLog(msg, cls) {
+      const box = document.getElementById('logBox');
+      const row = document.createElement('div');
+
+      const ts = document.createElement('span');
+      ts.className = 'ts';
+      ts.textContent = '[' + new Date().toLocaleTimeString('en-GB') + '] ';
+
+      const body = document.createElement('span');
+      if (cls) body.className = cls;
+      body.textContent = msg;
+
+      row.appendChild(ts);
+      row.appendChild(body);
+      box.appendChild(row);
+      box.scrollTop = box.scrollHeight;
+
+      while (box.children.length > 80) {
+        box.removeChild(box.firstChild);
+      }
+    }
+
+    // ── Boot UI & Bind to MQTT Connection Module ──
+    updateModeUI();
+    GreenhouseMQTT.init({
+      onStatusChange: setConnUI,
+      onTelemetry: renderTelemetry,
+      onLog: addLog,
+    });
+  </script>
+</body>
+
+</html>
